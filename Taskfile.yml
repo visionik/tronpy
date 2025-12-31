@@ -1,0 +1,138 @@
+version: '3'
+
+vars:
+  PYTHON: python3
+  PIP: pip3
+  SRC_DIR: src
+  TEST_DIR: tests
+
+tasks:
+  # Installation tasks
+  py:install:
+    desc: Install project dependencies
+    cmds:
+      - '{{.PIP}} install -e ".[dev]"'
+
+  py:install-prod:
+    desc: Install production dependencies only
+    cmds:
+      - '{{.PIP}} install -e .'
+
+  # Code formatting tasks
+  py:fmt:
+    desc: Format code with black and isort
+    cmds:
+      - black {{.SRC_DIR}} {{.TEST_DIR}}
+      - isort {{.SRC_DIR}} {{.TEST_DIR}}
+
+  py:fmt-check:
+    desc: Check code formatting without making changes
+    cmds:
+      - black --check {{.SRC_DIR}} {{.TEST_DIR}}
+      - isort --check-only {{.SRC_DIR}} {{.TEST_DIR}}
+
+  # Linting tasks
+  py:lint:
+    desc: Lint code with ruff
+    cmds:
+      - ruff check {{.SRC_DIR}} {{.TEST_DIR}}
+
+  py:lint-fix:
+    desc: Lint and auto-fix issues with ruff
+    cmds:
+      - ruff check --fix {{.SRC_DIR}} {{.TEST_DIR}}
+
+  # Type checking tasks
+  py:type:
+    desc: Type check with mypy
+    cmds:
+      - mypy {{.SRC_DIR}}
+
+  # Testing tasks
+  test:
+    desc: Run tests
+    cmds:
+      - pytest {{.TEST_DIR}}
+
+  test:coverage:
+    desc: Run tests with coverage report
+    cmds:
+      - pytest {{.TEST_DIR}} --cov={{.SRC_DIR}} --cov-report=term-missing --cov-report=html
+
+  test:watch:
+    desc: Run tests in watch mode
+    cmds:
+      - pytest-watch {{.TEST_DIR}}
+
+  test:unit:
+    desc: Run unit tests only
+    cmds:
+      - pytest {{.TEST_DIR}} -m "not integration"
+
+  test:integration:
+    desc: Run integration tests only
+    cmds:
+      - pytest {{.TEST_DIR}}/integration
+
+  test:fuzzing:
+    desc: Run fuzzing tests
+    cmds:
+      - pytest {{.TEST_DIR}}/test-fuzzing.py -v
+
+  # Quality tasks
+  quality:
+    desc: Run all quality checks (format, lint, type)
+    cmds:
+      - task: py:fmt
+      - task: py:lint
+      - task: py:type
+
+  check:
+    desc: Run all checks before commit (quality + tests)
+    cmds:
+      - task: py:fmt-check
+      - task: py:lint
+      - task: py:type
+      - task: test:coverage
+
+  # Cleanup tasks
+  clean:
+    desc: Remove build artifacts and cache files
+    cmds:
+      - rm -rf build/
+      - rm -rf dist/
+      - rm -rf *.egg-info
+      - rm -rf .pytest_cache/
+      - rm -rf .mypy_cache/
+      - rm -rf .ruff_cache/
+      - rm -rf htmlcov/
+      - rm -rf .coverage
+      - find . -type d -name __pycache__ -exec rm -rf {} +
+      - find . -type f -name "*.pyc" -delete
+
+  clean-all:
+    desc: Remove all generated files including venv
+    cmds:
+      - task: clean
+      - rm -rf venv/
+      - rm -rf .venv/
+
+  # Build tasks
+  build:
+    desc: Build distribution packages
+    cmds:
+      - '{{.PYTHON}} -m build'
+
+  # Development tasks
+  dev:
+    desc: Set up development environment
+    cmds:
+      - '{{.PYTHON}} -m venv venv'
+      - echo "Virtual environment created. Activate with: source venv/bin/activate"
+      - task: py:install
+
+  # List tasks
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
